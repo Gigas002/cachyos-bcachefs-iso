@@ -19,7 +19,7 @@ Two ISOs are built from the same upstream commit:
 | ISO | |
 |---|---|
 | `cachyos-desktop-linux-<date>-bcachefs.iso` | the official desktop ISO (KDE Plasma, Calamares) + bcachefs |
-| `cachyos-minimal-linux-<date>-bcachefs.iso` | console only: the same live system without the desktop, its apps, fonts, graphical installers and NVIDIA kernels, with [cachyinstall](https://github.com/Gigas002/cachyinstall) on tty1 |
+| `cachyos-minimal-linux-<date>-bcachefs.iso` | console only: the same live system without the desktop, its apps, fonts, graphical installers, the LTS kernel and NVIDIA kernels (it boots `linux-cachyos`; ZFS support stays), with [cachyinstall](https://github.com/Gigas002/cachyinstall) on tty1 |
 
 `cachyinstall` is a terminal (TUI) installer for a minimal CachyOS: what CachyOS's
 installer sets up on a desktop install (base system, repositories for your CPU's
@@ -69,6 +69,9 @@ also:
 
 - removes the packages in `overlay/minimal/packages.remove` from the list. A name
   that is no longer in upstream's list is reported as a warning;
+- points every boot entry (systemd-boot, GRUB, syslinux) at `linux-cachyos`, since the
+  LTS kernel is left out, and drops upstream's LTS-only initramfs preset; the build
+  stops if an LTS entry is left;
 - appends `overlay/minimal/customize_airootfs.sh`: no display manager,
   `multi-user.target` as the default;
 - installs the binary as `/usr/local/bin/cachyinstall` and
@@ -188,7 +191,8 @@ qemu-system-x86_64 -enable-kvm -m 4G -smp 4 -bios /usr/share/edk2/x64/OVMF.4m.fd
   -cdrom out/cachyos-minimal-linux-*-bcachefs.iso -drive file=/tmp/disk.qcow2,if=virtio
 ```
 
-In the live system, check both kernels (the LTS one is the "fallback" boot entry):
+In the live system, check the kernels (on the desktop ISO the LTS one is the "fallback"
+boot entry; the minimal ISO has only `linux-cachyos`):
 
 ```sh
 sudo modprobe bcachefs && lsmod | grep bcachefs

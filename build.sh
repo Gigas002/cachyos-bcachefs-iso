@@ -93,6 +93,21 @@ SED
     echo "  kernels: ${kernels[*]}"
 
     if [[ $flavour == minimal ]]; then
+        # No LTS kernel: every boot entry boots linux-cachyos, whose own preset builds
+        # its initramfs (archiso's hooks come from mkinitcpio.conf.d/archiso.conf).
+        local a="$src/archiso" f
+        for f in airootfs/etc/mkinitcpio.d/linux.preset efiboot/loader/entries/01-archiso-linux.conf \
+                 efiboot/loader/entries/02-archiso-linux-cachyos.conf efiboot/loader/loader.conf grub/grub.cfg; do
+            [[ -f $a/$f ]] || die "upstream layout changed: $f not found"
+        done
+        rm "$a/airootfs/etc/mkinitcpio.d/linux.preset" "$a/efiboot/loader/entries/01-archiso-linux.conf"
+        sed -i 's/^default .*/default 02-archiso-linux-cachyos.conf/' "$a/efiboot/loader/loader.conf"
+        sed -i '/^menuentry "CachyOS LTS Kernel"/,/^}/d' "$a/grub/grub.cfg"
+        grep -rlF -- linux-cachyos-lts "$a/efiboot" "$a/grub" "$a/syslinux" \
+            | xargs -r sed -i 's/linux-cachyos-lts/linux-cachyos/g'
+        ! grep -rqF -- linux-cachyos-lts "$a/efiboot" "$a/grub" "$a/syslinux" "$a/airootfs/etc/mkinitcpio.d" ||
+            die "an LTS boot entry is left"
+        echo "  no LTS kernel: boot entries use linux-cachyos"
         cat "$repo/overlay/minimal/customize_airootfs.sh" \
             >> "$src/archiso/airootfs/root/customize_airootfs.sh"
         cp -r "$repo/overlay/minimal/airootfs/." "$src/archiso/airootfs/"
