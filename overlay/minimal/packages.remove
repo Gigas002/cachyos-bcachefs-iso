@@ -53,6 +53,11 @@ ttf-dejavu
 ttf-liberation
 ttf-opensans
 
+# LTS kernel: the live console boots linux-cachyos (build.sh points the boot entries at
+# it); linux-cachyos-zfs and zfs-utils stay for ZFS installs
+linux-cachyos-lts
+linux-cachyos-lts-zfs
+
 # NVIDIA kernels and driver
 linux-cachyos-nvidia-open
 linux-cachyos-lts-nvidia-open
