@@ -42,7 +42,7 @@ rev="$(git -C "$repo/upstream" rev-parse --short HEAD)"
 if [[ " ${flavours[*]} " == *" minimal "* ]]; then
     git -C "$repo" submodule update --init cachyinstall
     msg "Building cachyinstall $(git -C "$repo/cachyinstall" rev-parse --short HEAD)"
-    cargo build --release --locked --manifest-path "$repo/cachyinstall/Cargo.toml" \
+    cargo build --release --locked -p cachyinstall --manifest-path "$repo/cachyinstall/Cargo.toml" \
         --target-dir "$repo/work/cargo"
     installer="$repo/work/cargo/release/cachyinstall"
     # every repository package the installer offers must exist (AUR ones can't be checked)
@@ -102,7 +102,7 @@ SED
         done
         rm "$a/airootfs/etc/mkinitcpio.d/linux.preset" "$a/efiboot/loader/entries/01-archiso-linux.conf"
         sed -i 's/^default .*/default 02-archiso-linux-cachyos.conf/' "$a/efiboot/loader/loader.conf"
-        sed -i '/^menuentry "CachyOS LTS Kernel"/,/^}/d' "$a/grub/grub.cfg"
+        sed -i '/^menuentry "CachyOS LTS Kernel/,/^}/d' "$a/grub/grub.cfg"
         grep -rlF -- linux-cachyos-lts "$a/efiboot" "$a/grub" "$a/syslinux" \
             | xargs -r sed -i 's/linux-cachyos-lts/linux-cachyos/g'
         ! grep -rqF -- linux-cachyos-lts "$a/efiboot" "$a/grub" "$a/syslinux" "$a/airootfs/etc/mkinitcpio.d" ||
