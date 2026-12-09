@@ -7,3 +7,4 @@
 # again by overlay/customize_airootfs.sh after the module is built.
 
 bcachefs-dkms
+helix
