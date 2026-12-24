@@ -35,6 +35,23 @@ done
 # packages are verified with the host's keyring; Arch repos use the host's mirrorlist
 pacman -Qq cachyos-keyring &>/dev/null || die "host needs cachyos-keyring (build on CachyOS)"
 
+# Authenticate with sudo once up front and keep the timestamp alive so long
+# cargo/mkarchiso steps never re-prompt mid-build.
+sudo -v
+(
+    sleep_pid=""
+    trap '[[ -n $sleep_pid ]] && kill "$sleep_pid" 2>/dev/null || true; exit 0' TERM INT
+    while kill -0 "$$" 2>/dev/null; do
+        sleep 60 &
+        sleep_pid=$!
+        wait "$sleep_pid" 2>/dev/null || exit 0
+        sleep_pid=""
+        sudo -n -v 2>/dev/null || exit 0
+    done
+) </dev/null >/dev/null 2>&1 &
+sudo_keepalive_pid=$!
+trap 'kill "$sudo_keepalive_pid" 2>/dev/null || true' EXIT
+
 msg "Syncing submodules (pinned commits)"
 git -C "$repo" submodule update --init upstream
 rev="$(git -C "$repo/upstream" rev-parse --short HEAD)"
