@@ -155,8 +155,9 @@ Options:
 ```
 
 Both ISOs go into one release; they must have the same kernel and bcachefs versions
-(build them together). GitHub release files are limited to 2 GiB, so `release.sh` splits each ISO into parts
-smaller than that. It uploads them together with `.parts.sha256`, `.iso.sha256` and
+(build them together). GitHub release files are limited to 2 GiB, so `release.sh` splits
+only ISOs larger than that (such as desktop) into parts with `.parts.sha256`; smaller ISOs
+(such as minimal) are uploaded directly as a single `.iso` file alongside `.iso.sha256` and
 the package list, and writes the release notes (kernel and bcachefs versions, upstream
 commit). The release tag and title are `linux-cachyos-<ver>_bcachefs-<ver>` (for example
 `linux-cachyos-7.2.7_bcachefs-1.39.7`), without the package epoch/release. If a release
@@ -167,6 +168,10 @@ release exists too. Requires `gh auth login`.
 Downloading a release:
 
 ```sh
+# Single-file ISO (e.g. minimal):
+sha256sum -c cachyos-minimal-*.iso.sha256
+
+# Split ISO (e.g. desktop, >2 GiB):
 sha256sum -c *.parts.sha256
 iso=$(basename *.iso.sha256 .sha256)
 cat "$iso".part* > "$iso"

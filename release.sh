@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publish the newest ISOs from out/ as one GitHub release (needs `gh` logged in).
-# GitHub release assets are limited to 2 GiB, so each ISO is uploaded in parts.
+# GitHub release assets are limited to 2 GiB, so ISOs larger than that are uploaded in parts;
+# smaller ISOs (such as minimal) are uploaded as a single .iso file.
 #
 #   ./release.sh              release the newest out/cachyos-{desktop,minimal}-*-bcachefs.iso
 #                             (whichever exist) as tag/title linux-cachyos-<ver>_bcachefs-<ver>
@@ -48,19 +49,31 @@ fi
 rel="$repo/out/release-$tag"
 rm -rf "$rel"; mkdir -p "$rel"
 url="$(gh repo view --json url -q .url)"
+# GitHub limits single release assets to 2 GiB (2147483648 bytes); keep a small margin.
+max_single=$(( 2000 * 1024 * 1024 ))
 files=()
 rows=""
 downloads=""
+any_split=0
 for iso in "${isos[@]}"; do
     dir="$(dirname "$iso")"; n="$(basename "$iso" .iso)"
     msg "Verifying $n.iso"
     (cd "$dir" && sha256sum -c "$n.iso.sha256")
-    msg "Splitting $n.iso into <2 GiB parts"
-    split -b 1900M -d -a 2 "$iso" "$rel/$n.iso.part"
     cp "$dir/$n.iso.sha256" "$dir/$n.pkgs.txt" "$rel/"
-    parts=("$rel/$n.iso.part"*)
-    (cd "$rel" && sha256sum "${parts[@]##*/}" > "$n.parts.sha256")
-    files+=("${parts[@]}" "$rel/$n.iso.sha256" "$rel/$n.parts.sha256" "$rel/$n.pkgs.txt")
+    size="$(stat -c%s "$iso")"
+    if (( size > max_single )); then
+        any_split=1
+        msg "Splitting $n.iso into <2 GiB parts"
+        split -b 1900M -d -a 2 "$iso" "$rel/$n.iso.part"
+        parts=("$rel/$n.iso.part"*)
+        (cd "$rel" && sha256sum "${parts[@]##*/}" > "$n.parts.sha256")
+        files+=("${parts[@]}" "$rel/$n.iso.sha256" "$rel/$n.parts.sha256" "$rel/$n.pkgs.txt")
+        downloads+="sha256sum -c $n.parts.sha256 && cat $n.iso.part* > $n.iso && sha256sum -c $n.iso.sha256"$'\n'
+    else
+        msg "Uploading $n.iso as a single file (<2 GiB)"
+        files+=("$iso" "$rel/$n.iso.sha256" "$rel/$n.pkgs.txt")
+        downloads+="sha256sum -c $n.iso.sha256"$'\n'
+    fi
 
     case "$n" in
         cachyos-minimal-*) what="console only, with the \`cachyinstall\` TUI installer";;
@@ -72,8 +85,13 @@ for iso in "${isos[@]}"; do
         [[ -z $ci ]] || extra=", cachyinstall \`$ci\`"
     fi
     rows+="| \`$n.iso\` | $what$extra |"$'\n'
-    downloads+="sha256sum -c $n.parts.sha256 && cat $n.iso.part* > $n.iso && sha256sum -c $n.iso.sha256"$'\n'
 done
+
+if (( any_split )); then
+    download_note="GitHub limits release files to 2 GiB, so ISOs larger than that are split into parts. Download the files for the one you want, then verify (and join if split):"
+else
+    download_note="Download the ISO and its checksum file, then verify:"
+fi
 
 first_pkgs="${isos[0]%.iso}.pkgs.txt"
 up="$(awk '$1=="upstream" {print $2}' "${isos[0]%.iso}.upstream.txt" 2>/dev/null || echo unknown)"
@@ -91,7 +109,7 @@ $rows
 | built | $(grep -oE '[0-9]{6}' <<<"$(basename "${isos[0]}")" | tail -1) |
 
 ### Download
-GitHub limits release files to 2 GiB, so each ISO is split into parts. Download the parts of the one you want, then join and verify:
+$download_note
 
 \`\`\`sh
 $downloads\`\`\`
