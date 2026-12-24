@@ -11,6 +11,9 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 src="$repo/work/src"   # disposable copy of upstream + overlay
 out="$repo/out"
+# Pin one build timestamp across mkarchiso (under sudo) and util-iso.sh so a build
+# crossing midnight does not rename the wrong date's ISO.
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 
 msg() { printf '\e[1;32m==>\e[0m \e[1m%s\e[0m\n' "$*"; }
 warn() { printf '\e[1;33m==> WARNING:\e[0m %s\n' "$*" >&2; }
@@ -87,6 +90,12 @@ s/^trap 'trap_exit EXIT \(.*\)' EXIT$/trap 'rc=$?; if (( rc )); then trap_exit E
 SED
     grep -q "^trap 'rc=\$?; if (( rc ))" "$src/buildiso.sh" ||
         die "upstream layout changed: no EXIT trap in buildiso.sh"
+
+    # sudo strips SOURCE_DATE_EPOCH by default; forward it into mkarchiso so
+    # profiledef.sh and util-iso.sh's post-build mv always agree on the date.
+    sed -i 's/sudo mkarchiso /sudo env "SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}" mkarchiso /' "$src/util-iso.sh"
+    grep -q 'SOURCE_DATE_EPOCH=\${SOURCE_DATE_EPOCH}.*mkarchiso' "$src/util-iso.sh" ||
+        die "upstream layout changed: no sudo mkarchiso in util-iso.sh"
 
     if [[ $flavour == minimal ]]; then
         while read -r name; do
